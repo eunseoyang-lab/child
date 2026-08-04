@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>어린이 보호구역 안전 운전 체험</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;800;900&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        @keyframes flash-camera {
+            0% { opacity: 0; }
+            20% { opacity: 0.9; background-color: #ffffff; }
+            100% { opacity: 0; }
+        }
+        .flash-effect {
+            animation: flash-camera 0.4s ease-out forwards;
+        }
+        .shake-screen {
+            animation: shake 0.3s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-3px, 0, 0); }
+            20%, 80% { transform: translate3d(5px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+            40%, 60% { transform: translate3d(6px, 0, 0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between items-center overflow-x-hidden">
+
+    <header class="w-full bg-yellow-400 text-slate-900 border-b-4 border-black py-3 px-4 shadow-lg text-center relative z-10">
+        <div class="max-w-4xl mx-auto flex flex-wrap justify-between items-center gap-2">
+            <div class="flex items-center gap-2">
+                <span class="bg-red-600 text-white font-black px-2.5 py-1 rounded-full text-xs md:text-sm tracking-wider">스쿨존 30</span>
+                <h1 class="font-extrabold text-lg md:text-xl text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-child-reaching text-red-600"></i> 어린이 보호구역 안전운전 체험
+                </h1>
+            </div>
+            <div class="text-xs md:text-sm font-semibold text-slate-800 bg-yellow-300 px-3 py-1 rounded-lg border border-yellow-500">
+                목표 속도: <span class="text-red-700 font-bold">30 km/h 이하</span> 준수
+            </div>
+        </div>
+    </header>
+
+    <main class="w-full max-w-4xl flex-1 flex flex-col p-2 md:p-4 gap-3 relative">
+        
+        <!-- HUD Statistics Bar -->
+        <div class="grid grid-cols-3 gap-2 bg-slate-800/90 border border-slate-700 p-3 rounded-2xl shadow-xl backdrop-blur">
+            <!-- Timer Display -->
+            <div class="flex flex-col items-center justify-center bg-slate-900/80 rounded-xl p-2 border border-slate-700">
+                <span class="text-xs text-slate-400 font-semibold flex items-center gap-1">
+                    <i class="fa-regular fa-clock text-amber-400"></i> 남아있는 시간
+                </span>
+                <span id="time-display" class="text-2xl md:text-3xl font-black text-amber-400 font-mono">60s</span>
+            </div>
+
+            <!-- Speedometer Display -->
+            <div class="flex flex-col items-center justify-center bg-slate-900/80 rounded-xl p-2 border border-slate-700">
+                <span class="text-xs text-slate-400 font-semibold flex items-center gap-1">
+                    <i class="fa-solid fa-gauge-high text-cyan-400"></i> 현재 속도
+                </span>
+                <div class="flex items-baseline gap-1">
+                    <span id="speed-display" class="text-2xl md:text-4xl font-black text-emerald-400 font-mono">0</span>
+                    <span class="text-xs text-slate-400">km/h</span>
+                </div>
+            </div>
+
+            <!-- Safety Score Display -->
+            <div class="flex flex-col items-center justify-center bg-slate-900/80 rounded-xl p-2 border border-slate-700">
+                <span class="text-xs text-slate-400 font-semibold flex items-center gap-1">
+                    <i class="fa-solid fa-shield-halved text-emerald-400"></i> 안전 점수
+                </span>
+                <span id="score-display" class="text-2xl md:text-3xl font-black text-emerald-400 font-mono">100</span>
+            </div>
+        </div>
+
+        <div class="relative w-full aspect-[4/3] max-h-[520px] bg-emerald-900 rounded-2xl overflow-hidden border-4 border-slate-700 shadow-2xl flex items-center justify-center">
+            
+            <!-- Game Canvas -->
+            <canvas id="gameCanvas" class="w-full h-full block bg-slate-800"></canvas>
+
+            <!-- Camera Speed Enforcement Flash Overlay -->
+            <div id="camera-flash" class="absolute inset-0 pointer-events-none opacity-0 z-20"></div>
+
+            <!-- Instantaneous Toast Visual Feedback Container -->
+            <div id="feedback-overlay" class="absolute top-6 left-1/2 transform -translate-x-1/2 z-30 pointer-events-none transition-all duration-300 opacity-0 scale-90 flex flex-col items-center">
+                <div id="feedback-card" class="px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 border-2 text-base md:text-xl font-extrabold backdrop-blur-md">
+                    <i id="feedback-icon" class="fa-solid fa-circle-check text-2xl"></i>
+                    <span id="feedback-text">안전 운전 시작!</span>
+                </div>
+            </div>
+
+            <!-- Game Start Overlay -->
+            <div id="start-overlay" class="absolute inset-0 bg-slate-950/90 z-40 flex flex-col items-center justify-center p-6 text-center backdrop-blur-md">
+                <div class="w-16 h-16 bg-yellow-400 text-slate-950 rounded-2xl flex items-center justify-center text-3xl mb-4 shadow-lg animate-bounce">
+                    <i class="fa-solid fa-school"></i>
+                </div>
+                <h2 class="text-2xl md:text-3xl font-black text-white mb-2">어린이 보호구역 운전 체감 모뮬레이션</h2>
+                <p class="text-slate-300 text-sm md:text-base max-w-md mb-6 leading-relaxed">
+                    1분 동안 스쿨존 요소를 준수하고 안전하게 운전하세요!<br>
+                    <span class="text-yellow-400 font-bold">1. 과속방지턱 서행(20km/h 이하)</span><br>
+                    <span class="text-cyan-300 font-bold">2. 단속 카메라 30km/h 제한 준수</span><br>
+                    <span class="text-rose-400 font-bold">3. 어린이 돌발 등장 시 정지 및 서행</span>
+                </p>
+                <button id="btn-start" class="px-8 py-4 bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black text-lg md:text-xl rounded-2xl shadow-xl transition transform active:scale-95 flex items-center gap-3 cursor-pointer">
+                    <i class="fa-solid fa-play"></i> 게임 시작하기 (1분)
+                </button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+            <button id="btn-left" class="bg-slate-800 hover:bg-slate-700 active:bg-amber-600 text-white font-extrabold py-3 md:py-4 rounded-xl border border-slate-700 shadow-lg flex items-center justify-center gap-2 select-none">
+                <i class="fa-solid fa-arrow-left text-xl"></i> 왼쪽 [A / ◀]
+            </button>
+            <button id="btn-right" class="bg-slate-800 hover:bg-slate-700 active:bg-amber-600 text-white font-extrabold py-3 md:py-4 rounded-xl border border-slate-700 shadow-lg flex items-center justify-center gap-2 select-none">
+                오른쪽 [D / ▶] <i class="fa-solid fa-arrow-right text-xl"></i>
+            </button>
+            <button id="btn-brake" class="bg-rose-900/80 hover:bg-rose-800 active:bg-rose-600 text-rose-100 font-extrabold py-3 md:py-4 rounded-xl border border-rose-700 shadow-lg flex items-center justify-center gap-2 select-none">
+                <i class="fa-solid fa-hand text-xl"></i> 브레이크 [S / ▼]
+            </button>
+            <button id="btn-accel" class="bg-emerald-800/80 hover:bg-emerald-700 active:bg-emerald-600 text-emerald-100 font-extrabold py-3 md:py-4 rounded-xl border border-emerald-700 shadow-lg flex items-center justify-center gap-2 select-none">
+                <i class="fa-solid fa-gauge-high text-xl"></i> 가속 [W / ▲]
+            </button>
+        </div>
+    </main>
+
+    <div id="results-modal" class="fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center p-4 backdrop-blur-md hidden">
+        <div class="bg-slate-900 border-2 border-slate-700 rounded-3xl max-w-xl w-full p-6 shadow-2xl flex flex-col gap-5 text-slate-100 max-h-[90vh] overflow-y-auto">
+            
+            <div class="text-center pb-3 border-b border-slate-800">
+                <span id="result-badge" class="px-4 py-1.5 rounded-full text-xs md:text-sm font-black bg-yellow-400 text-slate-950 inline-block mb-2">운전 평가 결과</span>
+                <h2 id="result-title" class="text-2xl md:text-3xl font-black">모범 안전 운전자입니다!</h2>
+            </div>
+
+            <div class="flex items-center justify-around bg-slate-800/60 p-4 rounded-2xl border border-slate-700">
+                <div class="text-center">
+                    <div class="text-xs text-slate-400 font-semibold mb-1">최종 등급</div>
+                    <div id="result-grade" class="text-4xl md:text-5xl font-black text-amber-400">S</div>
+                </div>
+                <div class="h-12 w-px bg-slate-700"></div>
+                <div class="text-center">
+                    <div class="text-xs text-slate-400 font-semibold mb-1">최종 점수</div>
+                    <div id="result-score" class="text-4xl md:text-5xl font-black text-emerald-400">95점</div>
+                </div>
+            </div>
+
+            <!-- Detailed Requirement Breakdown -->
+            <div class="space-y-3">
+                <h3 class="text-sm font-bold text-slate-400 uppercase tracking-wider flex items-center gap-2">
+                    <i class="fa-solid fa-list-check text-yellow-400"></i> 필수 3가지 항목별 평가
+                </h3>
+
+                <!-- 1. Speed Bump -->
+                <div class="bg-slate-800/80 p-3.5 rounded-xl border border-slate-700 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold text-lg">1</div>
+                        <div>
+                            <div class="font-bold text-sm md:text-base">과속방지턱 부드러운 통과</div>
+                            <div id="bump-stat" class="text-xs text-slate-400">20km/h 이하 서행: 0회</div>
+                        </div>
+                    </div>
+                    <span id="bump-badge" class="text-xs font-black px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">우수</span>
+                </div>
+
+                <!-- 2. Speed Camera -->
+                <div class="bg-slate-800/80 p-3.5 rounded-xl border border-slate-700 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold text-lg">2</div>
+                        <div>
+                            <div class="font-bold text-sm md:text-base">단속 카메라 속도 준수</div>
+                            <div id="camera-stat" class="text-xs text-slate-400">30km/h 제한 준수: 0회</div>
+                        </div>
+                    </div>
+                    <span id="camera-badge" class="text-xs font-black px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">우수</span>
+                </div>
+
+                <!-- 3. Child Sudden Hazard -->
+                <div class="bg-slate-800/80 p-3.5 rounded-xl border border-slate-700 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-red-500/20 text-red-400 flex items-center justify-center font-bold text-lg">3</div>
+                        <div>
+                            <div class="font-bold text-sm md:text-base">어린이 돌발 통과 방어 운전</div>
+                            <div id="child-stat" class="text-xs text-slate-400">안전 대처: 0회</div>
+                        </div>
+                    </div>
+                    <span id="child-badge" class="text-xs font-black px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">우수</span>
+                </div>
+            </div>
+
+            <!-- Educational Safety Note -->
+            <div class="bg-yellow-500/10 border border-yellow-500/30 p-4 rounded-2xl text-xs md:text-sm text-yellow-200/90 leading-relaxed">
+                <span class="font-bold text-yellow-400 block mb-1 flex items-center gap-1.5">
+                    <i class="fa-solid fa-lightbulb"></i> 어린이 보호구역 핵심 지침:
+                </span>
+                • 과속방지턱 통과 시 20km/h 이하로 서행하여 차량 충격을 줄이고 제동거리를 줄입니다.<br>
+                • 속도 단속 카메라 구간에서는 반드시 30km/h 이하를 유지합니다.<br>
+                • 어린이는 체구가 작고 갑자기 시야에 나타날 수 있으므로 전방 주시와 서행 정지가 필수입니다.
+            </div>
+
+            <button id="btn-restart" class="w-full py-4 bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black text-lg rounded-2xl shadow-xl transition transform active:scale-95 flex items-center justify-center gap-2 cursor-pointer mt-2">
+                <i class="fa-solid fa-rotate-right"></i> 다시 도전하기
+            </button>
+        </div>
+    </div>
+
+    <script>
+        class SoundEffects {
+            constructor() {
+                this.ctx = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+            }
+            playTone(freq, type, duration, vol = 0.1) {
+                if (!this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {}
+            }
+            playSuccess() {
+                this.init();
+                this.playTone(523.25, 'sine', 0.15, 0.15);
+                setTimeout(() => this.playTone(659.25, 'sine', 0.25, 0.15), 100);
+            }
+            playWarning() {
+                this.init();
+                this.playTone(220, 'sawtooth', 0.2, 0.2);
+                setTimeout(() => this.playTone(180, 'sawtooth', 0.3, 0.2), 150);
+            }
+            playCameraFlash() {
+                this.init();
+                this.playTone(880, 'triangle', 0.1, 0.25);
+            }
+            playBumpHarsh() {
+                this.init();
+                this.playTone(100, 'square', 0.3, 0.3);
+            }
+            playCollision() {
+                this.init();
+                this.playTone(120, 'sawtooth', 0.5, 0.4);
+                this.playTone(80, 'square', 0.5, 0.4);
+            }
+        }
+
+        const sounds = new SoundEffects();
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const GAME_DURATION = 60; // 60 seconds
+        const MAX_SPEED = 70; // km/h
+        const ACCEL = 18;
+        const DECEL = 25;
+        const FRICTION = 8;
+        const SCHOOL_ZONE_LIMIT = 30;
+        const BUMP_SAFE_SPEED = 20;
+
+        let gameState = {
+            running: false,
+            timeRemaining: GAME_DURATION,
+            score: 100,
+            speed: 0,
+            distance: 0,
+            targetLane: 1, // 0: Left, 1: Center, 2: Right
+            carX: 0,
+            carY: 0,
+            
+            // Detailed Metrics
+            bumpCount: 0,
+            bumpSmooth: 0,
+            bumpHarsh: 0,
+
+            cameraCount: 0,
+            cameraPass: 0,
+            cameraViolate: 0,
+
+            childCount: 0,
+            childSaved: 0,
+            childHit: 0
+        };
+
+        let keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false, KeyW: false, KeyS: false, KeyA: false, KeyD: false };
+        let entities = [];
+        let lastTime = 0;
+        let timerInterval = null;
+        let spawnTimer = 0;
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            gameState.carY = canvas.height - 110;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        window.addEventListener('keydown', (e) => {
+            if (keys.hasOwnProperty(e.code)) keys[e.code] = true;
+        });
+        window.addEventListener('keyup', (e) => {
+            if (keys.hasOwnProperty(e.code)) keys[e.code] = false;
+        });
+
+        function setupTouchControl(btnId, keyCode) {
+            const btn = document.getElementById(btnId);
+            const startHandler = (e) => { e.preventDefault(); keys[keyCode] = true; sounds.init(); };
+            const endHandler = (e) => { e.preventDefault(); keys[keyCode] = false; };
+            btn.addEventListener('touchstart', startHandler);
+            btn.addEventListener('touchend', endHandler);
+            btn.addEventListener('mousedown', startHandler);
+            btn.addEventListener('mouseup', endHandler);
+            btn.addEventListener('mouseleave', endHandler);
+        }
+
+        setupTouchControl('btn-accel', 'ArrowUp');
+        setupTouchControl('btn-brake', 'ArrowDown');
+        setupTouchControl('btn-left', 'ArrowLeft');
+        setupTouchControl('btn-right', 'ArrowRight');
+
+        function showFeedback(type, message) {
+            const container = document.getElementById('feedback-overlay');
+            const card = document.getElementById('feedback-card');
+            const icon = document.getElementById('feedback-icon');
+            const text = document.getElementById('feedback-text');
+
+            text.innerText = message;
+
+            if (type === 'success') {
+                card.className = "px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 border-2 text-base md:text-xl font-extrabold backdrop-blur-md bg-emerald-950/90 text-emerald-300 border-emerald-500 shadow-emerald-900/50";
+                icon.className = "fa-solid fa-circle-check text-2xl text-emerald-400";
+            } else if (type === 'warning') {
+                card.className = "px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 border-2 text-base md:text-xl font-extrabold backdrop-blur-md bg-amber-950/90 text-amber-300 border-amber-500 shadow-amber-900/50";
+                icon.className = "fa-solid fa-triangle-exclamation text-2xl text-amber-400";
+            } else if (type === 'danger') {
+                card.className = "px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 border-2 text-base md:text-xl font-extrabold backdrop-blur-md bg-rose-950/90 text-rose-200 border-rose-500 shadow-rose-900/50 animate-bounce";
+                icon.className = "fa-solid fa-skull-crossbones text-2xl text-rose-400";
+            }
+
+            container.classList.remove('opacity-0', 'scale-90');
+            container.classList.add('opacity-100', 'scale-100');
+
+            setTimeout(() => {
+                container.classList.remove('opacity-100', 'scale-100');
+                container.classList.add('opacity-0', 'scale-90');
+            }, 1800);
+        }
+
+        function spawnEntities() {
+            spawnTimer += 1;
+            if (spawnTimer > 180) { // Approx every 3 sec
+                spawnTimer = 0;
+                const types = ['bump', 'camera', 'child'];
+                const choice = types[Math.floor(Math.random() * types.length)];
+                
+                if (choice === 'bump') {
+                    entities.push({ type: 'bump', y: -150, height: 35, triggered: false });
+                } else if (choice === 'camera') {
+                    entities.push({ type: 'camera', y: -180, height: 60, triggered: false });
+                } else if (choice === 'child') {
+                    const lane = Math.floor(Math.random() * 3);
+                    entities.push({ type: 'child', y: -120, lane: lane, resolved: false });
+                }
+            }
+        }
+
+        function updateGame(dt) {
+            if (!gameState.running) return;
+
+            const isAccelerating = keys.ArrowUp || keys.KeyW;
+            const isBraking = keys.ArrowDown || keys.KeyS;
+
+            if (isAccelerating) {
+                gameState.speed = Math.min(MAX_SPEED, gameState.speed + ACCEL * dt);
+            } else if (isBraking) {
+                gameState.speed = Math.max(0, gameState.speed - DECEL * dt);
+            } else {
+                gameState.speed = Math.max(0, gameState.speed - FRICTION * dt);
+            }
+
+            const speedPxPerSec = (gameState.speed * 10);
+            gameState.distance += speedPxPerSec * dt;
+
+            // Lane movement
+            if ((keys.ArrowLeft || keys.KeyA) && gameState.targetLane > 0) {
+                gameState.targetLane -= 1;
+                keys.ArrowLeft = false; keys.KeyA = false;
+            }
+            if ((keys.ArrowRight || keys.KeyD) && gameState.targetLane < 2) {
+                gameState.targetLane += 1;
+                keys.ArrowRight = false; keys.KeyD = false;
+            }
+
+            const roadWidth = canvas.width * 0.65;
+            const roadLeft = (canvas.width - roadWidth) / 2;
+            const laneWidth = roadWidth / 3;
+            const targetX = roadLeft + (gameState.targetLane + 0.5) * laneWidth;
+            
+            if (gameState.carX === 0) gameState.carX = targetX;
+            gameState.carX += (targetX - gameState.carX) * 0.15;
+
+            // Move entities & trigger checks
+            for (let i = entities.length - 1; i >= 0; i--) {
+                const ent = entities[i];
+                ent.y += speedPxPerSec * dt;
+                const carY = gameState.carY;
+
+                // 1. 과속방지턱 부드러운 통과 검사
+                if (ent.type === 'bump' && !ent.triggered && ent.y >= carY - 20) {
+                    ent.triggered = true;
+                    gameState.bumpCount++;
+                    if (gameState.speed <= BUMP_SAFE_SPEED) {
+                        gameState.bumpSmooth++;
+                        gameState.score += 5;
+                        sounds.playSuccess();
+                        showFeedback('success', '부드러운 과속방지턱 통과! (20km/h 이하 준수) (+5점)');
+                    } else {
+                        gameState.bumpHarsh++;
+                        gameState.score = Math.max(0, gameState.score - 10);
+                        sounds.playBumpHarsh();
+                        canvas.parentElement.classList.add('shake-screen');
+                        setTimeout(() => canvas.parentElement.classList.remove('shake-screen'), 300);
+                        showFeedback('warning', `충격 발생! 과속방지턱 속도 과다 (${Math.round(gameState.speed)}km/h) (-10점)`);
+                    }
+                }
+
+                // 2. 속도 단속 카메라 구간 검사
+                if (ent.type === 'camera' && !ent.triggered && ent.y >= carY - 30) {
+                    ent.triggered = true;
+                    gameState.cameraCount++;
+                    
+                    const flash = document.getElementById('camera-flash');
+                    flash.classList.add('flash-effect');
+                    sounds.playCameraFlash();
+                    setTimeout(() => flash.classList.remove('flash-effect'), 400);
+
+                    if (gameState.speed <= SCHOOL_ZONE_LIMIT) {
+                        gameState.cameraPass++;
+                        gameState.score += 10;
+                        sounds.playSuccess();
+                        showFeedback('success', '단속 카메라 구간 제한속도 30km/h 준수 완료! (+10점)');
+                    } else {
+                        gameState.cameraViolate++;
+                        gameState.score = Math.max(0, gameState.score - 15);
+                        sounds.playWarning();
+                        showFeedback('warning', `속도 단속 감지! 제한속도 초과 (${Math.round(gameState.speed)}km/h) (-15점)`);
+                    }
+                }
+
+                // 3. 어린이 갑작스러운 등장 방어 운전 검사
+                if (ent.type === 'child' && !ent.resolved) {
+                    const childY = ent.y;
+                    const childLane = ent.lane;
+                    
+                    if (Math.abs(childY - carY) < 40 && gameState.targetLane === childLane) {
+                        ent.resolved = true;
+                        gameState.childCount++;
+                        gameState.childHit++;
+                        gameState.score = Math.max(0, gameState.score - 30);
+                        sounds.playCollision();
+                        canvas.parentElement.classList.add('shake-screen');
+                        setTimeout(() => canvas.parentElement.classList.remove('shake-screen'), 300);
+                        showFeedback('danger', '경고! 어린이 충돌 발생! 즉시 서행해야 합니다! (-30점)');
+                    } else if (childY > carY + 50 && !ent.resolved) {
+                        ent.resolved = true;
+                        gameState.childCount++;
+                        if (gameState.speed <= 20) {
+                            gameState.childSaved++;
+                            gameState.score += 15;
+                            sounds.playSuccess();
+                            showFeedback('success', '어린이 돌발 등장 시 완전 서행/비상 대처 성공! (+15점)');
+                        } else {
+                            gameState.childSaved++;
+                            showFeedback('warning', '어린이 돌발 통과 안전하게 회피 완료!');
+                        }
+                    }
+                }
+
+                if (ent.y > canvas.height + 200) {
+                    entities.splice(i, 1);
+                }
+            }
+
+            document.getElementById('speed-display').innerText = Math.round(gameState.speed);
+            document.getElementById('score-display').innerText = gameState.score;
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const roadWidth = canvas.width * 0.65;
+            const roadLeft = (canvas.width - roadWidth) / 2;
+            const laneWidth = roadWidth / 3;
+
+            // Side grass & sidewalks
+            ctx.fillStyle = '#1e3a8a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#059669';
+            ctx.fillRect(0, 0, roadLeft, canvas.height);
+            ctx.fillRect(roadLeft + roadWidth, 0, roadLeft, canvas.height);
+
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(roadLeft - 8, 0, 8, canvas.height);
+            ctx.fillRect(roadLeft + roadWidth, 0, 8, canvas.height);
+
+            // Asphalt road
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(roadLeft, 0, roadWidth, canvas.height);
+
+            // School Zone outline
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(roadLeft + 5, 0, roadWidth - 10, canvas.height);
+
+            // Animated lane dashes
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([20, 20]);
+            ctx.lineDashOffset = -gameState.distance % 40;
+
+            for (let i = 1; i < 3; i++) {
+                ctx.beginPath();
+                ctx.moveTo(roadLeft + i * laneWidth, 0);
+                ctx.lineTo(roadLeft + i * laneWidth, canvas.height);
+                ctx.stroke();
+            }
+            ctx.setLineDash([]);
+
+            // Road text
+            ctx.fillStyle = '#facc15';
+            ctx.font = '900 22px "Noto Sans KR"';
+            ctx.textAlign = 'center';
+            const textY = (gameState.distance * 0.5) % 300;
+            ctx.fillText('어린이 보호구역 (30)', canvas.width / 2, textY);
+            ctx.fillText('어린이 보호구역 (30)', canvas.width / 2, textY + 300);
+
+            // Render Entities
+            entities.forEach(ent => {
+                // 1. 과속방지턱
+                if (ent.type === 'bump') {
+                    const bumpY = ent.y;
+                    const bumpHeight = ent.height;
+                    
+                    ctx.fillStyle = '#eab308';
+                    ctx.fillRect(roadLeft, bumpY, roadWidth, bumpHeight);
+
+                    ctx.fillStyle = '#0f172a';
+                    const stripeWidth = 30;
+                    for (let x = roadLeft; x < roadLeft + roadWidth; x += stripeWidth * 2) {
+                        ctx.fillRect(x, bumpY, stripeWidth, bumpHeight);
+                    }
+
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(roadLeft, bumpY, roadWidth, bumpHeight);
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 12px "Noto Sans KR"';
+                    ctx.fillText('▲ 과속방지턱 (20km/h 서행) ▲', canvas.width / 2, bumpY + 22);
+                }
+
+                // 2. 단속 카메라
+                if (ent.type === 'camera') {
+                    const camY = ent.y;
+
+                    ctx.fillStyle = 'rgba(239, 68, 68, 0.3)';
+                    ctx.fillRect(roadLeft, camY, roadWidth, 40);
+                    
+                    ctx.strokeStyle = '#ef4444';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(roadLeft, camY + 20);
+                    ctx.lineTo(roadLeft + roadWidth, camY + 20);
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#64748b';
+                    ctx.fillRect(roadLeft - 20, camY - 20, 15, 60);
+                    ctx.fillRect(roadLeft + roadWidth + 5, camY - 20, 15, 60);
+
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillRect(canvas.width / 2 - 60, camY - 25, 120, 30);
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(canvas.width / 2 - 60, camY - 25, 120, 30);
+
+                    ctx.fillStyle = '#ef4444';
+                    ctx.beginPath();
+                    ctx.arc(canvas.width / 2, camY - 10, 6, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.font = 'bold 11px "Noto Sans KR"';
+                    ctx.fillText('📷 단속카메라 30', canvas.width / 2, camY - 32);
+                }
+
+                // 3. 어린이
+                if (ent.type === 'child') {
+                    const laneX = roadLeft + (ent.lane + 0.5) * laneWidth;
+                    const childY = ent.y;
+
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+                    ctx.fillRect(roadLeft, childY - 15, roadWidth, 30);
+
+                    ctx.save();
+                    ctx.translate(laneX, childY);
+
+                    ctx.fillStyle = 'rgba(239, 68, 68, 0.3)';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#f43f5e';
+                    ctx.beginPath();
+                    ctx.arc(0, -10, 8, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#3b82f6';
+                    ctx.fillRect(-6, -2, 12, 14);
+
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.fillRect(-9, -1, 4, 10);
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'extrabold 11px "Noto Sans KR"';
+                    ctx.fillText('🧒 어린이!', 0, -22);
+
+                    ctx.restore();
+                }
+            });
+
+            // Player Bus Drawing
+            const carX = gameState.carX;
+            const carY = gameState.carY;
+            const carW = 44;
+            const carH = 75;
+
+            ctx.save();
+            ctx.translate(carX, carY);
+
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.beginPath();
+            ctx.roundRect(-carW/2 + 3, -carH/2 + 5, carW, carH, 10);
+            ctx.fill();
+
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.roundRect(-carW/2, -carH/2, carW, carH, 10);
+            ctx.fill();
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#fbbf24';
+            ctx.fillRect(-carW/2 + 4, -carH/2 + 15, carW - 8, carH - 25);
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(-carW/2 + 5, -carH/2 + 8, carW - 10, 14);
+
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(-carW/2 + 3, -carH/2 + 2, 8, 4);
+            ctx.fillRect(carW/2 - 11, -carH/2 + 2, 8, 4);
+
+            if (keys.ArrowDown || keys.KeyS) {
+                ctx.fillStyle = '#ef4444';
+                ctx.shadowColor = '#ef4444';
+                ctx.shadowBlur = 10;
+            } else {
+                ctx.fillStyle = '#991b1b';
+            }
+            ctx.fillRect(-carW/2 + 3, carH/2 - 5, 8, 4);
+            ctx.fillRect(carW/2 - 11, carH/2 - 5, 8, 4);
+
+            ctx.restore();
+        }
+
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min((timestamp - lastTime) / 1000, 0.1);
+            lastTime = timestamp;
+
+            if (gameState.running) {
+                spawnEntities();
+                updateGame(dt);
+                render();
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (!gameState.running) return;
+
+                gameState.timeRemaining--;
+                document.getElementById('time-display').innerText = gameState.timeRemaining + 's';
+
+                if (gameState.timeRemaining <= 0) {
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        function startGame() {
+            sounds.init();
+            gameState = {
+                running: true,
+                timeRemaining: GAME_DURATION,
+                score: 100,
+                speed: 0,
+                distance: 0,
+                targetLane: 1,
+                carX: canvas.width / 2,
+                carY: canvas.height - 110,
+                
+                bumpCount: 0,
+                bumpSmooth: 0,
+                bumpHarsh: 0,
+
+                cameraCount: 0,
+                cameraPass: 0,
+                cameraViolate: 0,
+
+                childCount: 0,
+                childSaved: 0,
+                childHit: 0
+            };
+
+            entities = [];
+            spawnTimer = 0;
+
+            document.getElementById('start-overlay').classList.add('hidden');
+            document.getElementById('results-modal').classList.add('hidden');
+            document.getElementById('time-display').innerText = GAME_DURATION + 's';
+            document.getElementById('score-display').innerText = '100';
+
+            startTimer();
+            showFeedback('success', '안전 운전 체험 시작! 어린이 보호구역으로 진입합니다.');
+        }
+
+        function endGame() {
+            gameState.running = false;
+            clearInterval(timerInterval);
+
+            const score = gameState.score;
+            let grade = 'F';
+            let title = '안전 교육이 더 필요합니다!';
+            let badgeClass = 'bg-red-500 text-white';
+
+            if (score >= 110) {
+                grade = 'S';
+                title = '최고의 어린이 보호구역 모범 운전자!';
+                badgeClass = 'bg-yellow-400 text-slate-950';
+            } else if (score >= 90) {
+                grade = 'A';
+                title = '우수한 안전 수칙 준수 운전자입니다!';
+                badgeClass = 'bg-emerald-500 text-white';
+            } else if (score >= 70) {
+                grade = 'B';
+                title = '양호하지만 돌발 상황 주의가 필요합니다.';
+                badgeClass = 'bg-blue-500 text-white';
+            } else if (score >= 50) {
+                grade = 'C';
+                title = '과속 및 규정 위반 주의가 필요합니다!';
+                badgeClass = 'bg-amber-500 text-white';
+            }
+
+            document.getElementById('result-badge').className = `px-4 py-1.5 rounded-full text-xs md:text-sm font-black ${badgeClass} inline-block mb-2`;
+            document.getElementById('result-title').innerText = title;
+            document.getElementById('result-grade').innerText = grade;
+            document.getElementById('result-score').innerText = score + '점';
+
+            // 1. Bump Stats
+            document.getElementById('bump-stat').innerText = `20km/h 이하 서행 감속: ${gameState.bumpSmooth}회 / 과속 충격: ${gameState.bumpHarsh}회`;
+            const bumpBadge = document.getElementById('bump-badge');
+            if (gameState.bumpHarsh === 0 && gameState.bumpSmooth > 0) {
+                bumpBadge.innerText = "우수";
+                bumpBadge.className = "text-xs font-black px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30";
+            } else {
+                bumpBadge.innerText = "주의";
+                bumpBadge.className = "text-xs font-black px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-400 border border-amber-500/30";
+            }
+
+            // 2. Camera Stats
+            document.getElementById('camera-stat').innerText = `30km/h 이하 준수: ${gameState.cameraPass}회 / 속도 위반: ${gameState.cameraViolate}회`;
+            const cameraBadge = document.getElementById('camera-badge');
+            if (gameState.cameraViolate === 0 && gameState.cameraPass > 0) {
+                cameraBadge.innerText = "우수";
+                cameraBadge.className = "text-xs font-black px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30";
+            } else {
+                cameraBadge.innerText = "위반";
+                cameraBadge.className = "text-xs font-black px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-400 border border-rose-500/30";
+            }
+
+            // 3. Child Stats
+            document.getElementById('child-stat').innerText = `안전 대처 성공: ${gameState.childSaved}회 / 충돌 사고: ${gameState.childHit}회`;
+            const childBadge = document.getElementById('child-badge');
+            if (gameState.childHit === 0) {
+                childBadge.innerText = "안전";
+                childBadge.className = "text-xs font-black px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30";
+            } else {
+                childBadge.innerText = "위험";
+                childBadge.className = "text-xs font-black px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-400 border border-rose-500/30";
+            }
+
+            document.getElementById('results-modal').classList.remove('hidden');
+        }
+
+        document.getElementById('btn-start').addEventListener('click', startGame);
+        document.getElementById('btn-restart').addEventListener('click', startGame);
+
+        window.onload = () => {
+            render();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
